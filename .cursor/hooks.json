@@ -2,7 +2,10 @@
   "version": 1,
   "hooks": {
     "afterFileEdit": [
-      { "command": "./.cursor/hooks/snyk-scan.sh" }
+      { "command": "bash ./.cursor/hooks/snyk-sai-scan.sh" }
+    ],
+    "beforeShellExecution": [
+      { "command": "bash ./.cursor/hooks/snyk-sai-gate.sh" }
     ]
   }
 }

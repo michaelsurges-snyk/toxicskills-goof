@@ -37,14 +37,33 @@ works without a token. Egress to `api.snyk.io` is allowed from the cloud VM, so 
 Note: the `SNYK_agent__vertexAiServiceAccount` secret that may be present in the env is
 **not** consumed by `snyk-agent-scan` v0.5.x — it does not substitute for `SNYK_TOKEN`.
 
-### Snyk CLI + Cursor hook
+### Snyk CLI + "Secure at Inception" hooks
 
-- The `snyk` CLI is installed to `/usr/local/bin/snyk`. `.cursor/hooks.json` registers an
-  `afterFileEdit` hook (`.cursor/hooks/snyk-scan.sh`) that runs `snyk code test` on edited
-  files. It is **non-blocking** (always exits 0) and logs to `.cursor/hooks.log`. It
-  silently skips if `snyk` is missing or `SNYK_TOKEN` is unset, so it never gates edits.
-- `.cursor/mcp.json` wires up the `Snyk` MCP server (`snyk mcp -t stdio`) and a
-  `nodejs-api-docs` MCP server.
+The `snyk` CLI is installed to `/usr/local/bin/snyk`. `.cursor/hooks.json` wires up three
+hooks (all need `snyk` on PATH + `SNYK_TOKEN`; all fail **open** if snyk is missing or a
+scan errors, so a bad token never bricks the agent):
+
+- `sessionStart` → `snyk-sai-baseline.sh`: scans the freshly-cloned repo once and records
+  existing finding fingerprints in `.cursor/.snyk-baseline.json` (gitignored, regenerated
+  each session).
+- `afterFileEdit` → `snyk-sai-scan.sh`: observational only (Cursor's `afterFileEdit`
+  cannot block); logs SAST/SCA results to `.cursor/hooks.log`.
+- `beforeShellExecution` → `snyk-sai-gate.sh`: the **real gate**. On `git commit`/`git
+  push` it runs `snyk code test .` + `snyk test`, then denies **only** for findings whose
+  fingerprint is **not** in the baseline — i.e. issues introduced this session.
+  Pre-existing findings do not block. If the baseline file is missing (e.g. `sessionStart`
+  didn't run — its cloud-agent support is undocumented), the gate rebuilds it from a
+  pristine `HEAD` worktree, so "new" always means "not already committed in `HEAD`".
+
+Shared logic lives in `snyk-sai-common.sh` + `snyk_fingerprints.py` (a pure
+stdin→stdout filter — deliberately does no file I/O so it never trips Snyk Code itself).
+Note: this repo has **pre-existing** SAST findings in the tracked file
+`.gemini/skills/skill-defender-1.0.0/scripts/scan_skill.py` (Path Traversal + ReDoS); a
+whole-repo fail-closed gate would block *every* commit, which is exactly why the gate is
+baseline-scoped to new findings.
+
+`.cursor/mcp.json` wires up the `Snyk` MCP server (`snyk mcp -t stdio`) and a
+`nodejs-api-docs` MCP server.
 
 ### Toolchain / PATH
 

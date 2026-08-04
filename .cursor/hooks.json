@@ -1,6 +1,9 @@
 {
   "version": 1,
   "hooks": {
+    "sessionStart": [
+      { "command": "bash ./.cursor/hooks/snyk-sai-baseline.sh" }
+    ],
     "afterFileEdit": [
       { "command": "bash ./.cursor/hooks/snyk-sai-scan.sh" }
     ],

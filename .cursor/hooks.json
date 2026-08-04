@@ -2,13 +2,16 @@
   "version": 1,
   "hooks": {
     "sessionStart": [
-      { "command": "bash ./.cursor/hooks/snyk-sai-baseline.sh" }
+      { "command": "uv run \"./.cursor/hooks/snyk_secure_at_inception.py\"", "timeout": 600 }
     ],
     "afterFileEdit": [
-      { "command": "bash ./.cursor/hooks/snyk-sai-scan.sh" }
+      { "command": "uv run \"./.cursor/hooks/snyk_secure_at_inception.py\"", "timeout": 600 }
     ],
-    "beforeShellExecution": [
-      { "command": "bash ./.cursor/hooks/snyk-sai-gate.sh" }
+    "afterShellExecution": [
+      { "command": "uv run \"./.cursor/hooks/snyk_secure_at_inception.py\"", "timeout": 600 }
+    ],
+    "stop": [
+      { "command": "uv run \"./.cursor/hooks/snyk_secure_at_inception.py\"", "timeout": 600 }
     ]
   }
 }

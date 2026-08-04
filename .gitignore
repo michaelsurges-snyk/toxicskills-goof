@@ -70,9 +70,6 @@ web_modules/
 .env.*
 !.env.example
 
-# Snyk Secure at Inception — per-session finding baseline (regenerated each session)
-.cursor/.snyk-baseline.json
-
 # parcel-bundler cache (https://parceljs.org/)
 .cache
 .parcel-cache

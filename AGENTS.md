@@ -37,33 +37,36 @@ works without a token. Egress to `api.snyk.io` is allowed from the cloud VM, so 
 Note: the `SNYK_agent__vertexAiServiceAccount` secret that may be present in the env is
 **not** consumed by `snyk-agent-scan` v0.5.x — it does not substitute for `SNYK_TOKEN`.
 
-### Snyk CLI + "Secure at Inception" hooks
+### Snyk "Secure at Inception" (Snyk Studio recipe — not custom)
 
-The `snyk` CLI is installed to `/usr/local/bin/snyk`. `.cursor/hooks.json` wires up three
-hooks (all need `snyk` on PATH + `SNYK_TOKEN`; all fail **open** if snyk is missing or a
-scan errors, so a bad token never bricks the agent):
+The `.cursor/` setup is Snyk's official Secure at Inception recipe for Cursor, vendored
+verbatim from [`snyk/studio-recipes`](https://github.com/snyk/studio-recipes)
+(`guardrail_directives/secure_at_inception/hooks_version/cursor/async_cli_version`). The
+only change from upstream is the hook path (`$HOME/.cursor/hooks/…` → repo-relative
+`./.cursor/hooks/…`) so a freshly-cloned Cloud Agent picks it up. Prereqs: `uv`, the `snyk`
+CLI on PATH, and `SNYK_TOKEN` (Snyk Code + Open Source entitlement). Hooks fail **open** if
+snyk/auth is unavailable, so a bad token never bricks the agent.
 
-- `sessionStart` → `snyk-sai-baseline.sh`: scans the freshly-cloned repo once and records
-  existing finding fingerprints in `.cursor/.snyk-baseline.json` (gitignored, regenerated
-  each session).
-- `afterFileEdit` → `snyk-sai-scan.sh`: observational only (Cursor's `afterFileEdit`
-  cannot block); logs SAST/SCA results to `.cursor/hooks.log`.
-- `beforeShellExecution` → `snyk-sai-gate.sh`: the **real gate**. On `git commit`/`git
-  push` it runs `snyk code test .` + `snyk test`, then denies **only** for findings whose
-  fingerprint is **not** in the baseline — i.e. issues introduced this session.
-  Pre-existing findings do not block. If the baseline file is missing (e.g. `sessionStart`
-  didn't run — its cloud-agent support is undocumented), the gate rebuilds it from a
-  pristine `HEAD` worktree, so "new" always means "not already committed in `HEAD`".
+`.cursor/hooks.json` runs one entry-point script (`snyk_secure_at_inception.py` + `lib/`,
+via `uv run`) on four events:
+- `sessionStart` → verify auth + CLI; launch a cache-warming `snyk code test`.
+- `afterFileEdit` → track modified line ranges; launch a background scan (non-blocking).
+- `afterShellExecution` → detect manifest mutations from shell (npm/pip installs) → SCA scan.
+- `stop` → wait for the scan, **filter results to only the lines the agent modified**, and
+  **block the agent from finishing** with a fix table if new vulns were introduced (repeats
+  up to 3 cycles, `MAX_STOP_CYCLES`). Pre-existing findings are ignored by design — this is
+  Snyk's native new-only filtering, not a custom baseline.
 
-Shared logic lives in `snyk-sai-common.sh` + `snyk_fingerprints.py` (a pure
-stdin→stdout filter — deliberately does no file I/O so it never trips Snyk Code itself).
-Note: this repo has **pre-existing** SAST findings in the tracked file
-`.gemini/skills/skill-defender-1.0.0/scripts/scan_skill.py` (Path Traversal + ReDoS); a
-whole-repo fail-closed gate would block *every* commit, which is exactly why the gate is
-baseline-scoped to new findings.
+Hook state lives in a tempdir (not the repo). Remediation commands `/snyk-fix` and
+`/snyk-batch-fix` are in `.cursor/commands/` (the `stop` block message points the agent at
+`/snyk-batch-fix`); the SAI rule is `.cursor/rules/snyk_sai_all_engines_rule.mdc`.
 
-`.cursor/mcp.json` wires up the `Snyk` MCP server (`snyk mcp -t stdio`) and a
+`.cursor/mcp.json` wires up the `Snyk` MCP server (`npx -y snyk@latest mcp -t stdio`) and a
 `nodejs-api-docs` MCP server.
+
+Note: this repo has **pre-existing** SAST findings (e.g. Path Traversal + ReDoS in
+`.gemini/skills/skill-defender-1.0.0/scripts/scan_skill.py`). Because the hook filters to
+agent-modified lines, those do **not** block — only newly introduced issues do.
 
 ### Toolchain / PATH
 

@@ -1,0 +1,17 @@
+---
+description: Snyk Secure at Inception — scan and fix AI-generated code before it ships
+alwaysApply: true
+---
+
+# Secure at Inception (Snyk)
+
+When you generate or modify code in this repository, keep Snyk in the loop:
+
+1. **After writing code, scan it before moving on.**
+   - Application code (SAST): run `snyk code test` (or the Snyk MCP `snyk_code_scan` tool).
+   - Dependencies (SCA): after changing `package.json` or a lockfile, run `snyk test` (or the Snyk MCP `snyk_sca_scan` tool).
+2. **Before adding a new dependency**, check it with the Snyk MCP `snyk_package_health_check` tool. Choose a non-vulnerable, well-maintained alternative if it is risky.
+3. **Fix findings at the source.** Remediate the code or upgrade the dependency, then re-scan to confirm it is clean. Do not suppress or ignore findings just to make a scan pass.
+4. **Do not bypass the Snyk hooks.** A `beforeShellExecution` gate blocks `git commit` / `git push` while Snyk findings remain — resolve them rather than working around the gate.
+
+Security is part of "done": code is complete only when Snyk Code and Snyk Open Source report no new issues.

@@ -71,6 +71,11 @@ agent-modified lines, those do **not** block — only newly introduced issues do
 ### Toolchain / PATH
 
 - `uv`/`uvx` install to `~/.local/bin`; the `uv` installer appends
-  `. "$HOME/.local/bin/env"` to `~/.bashrc`, so login shells find them automatically.
+  `. "$HOME/.local/bin/env"` to `~/.bashrc`, so **login/interactive** shells find them.
+- **Gotcha (important for the hooks):** Cursor runs hooks **non-interactively**, which does
+  **not** source `~/.bashrc` — so `~/.local/bin` is not on the hook process's PATH and
+  `uv run …` would fail to launch (`env: 'uv': No such file or directory`). The update
+  script therefore symlinks `uv`/`uvx` into `/usr/local/bin` (a dir that is always on PATH,
+  where `snyk` also lives), so the non-interactive hook runner finds them.
 - `snyk` is on `PATH` via `/usr/local/bin`.
 - There are no automated tests, linters, or build steps configured in this repo.

@@ -10,6 +10,15 @@ Complete security remediation workflow in a single command. Scans for vulnerabil
 
 **Workflow**: Parse → Scan → Analyze → Fix → Validate → Summary → (Optional) PR
 
+> **Cloud-agent note:** On Cursor Cloud agents, use the Snyk **CLI** for scanning
+> (`snyk code test` / `snyk test`) rather than the MCP tools (`snyk_code_scan` /
+> `snyk_sca_scan`) — a long MCP tool call can exceed Cursor's fixed, non-configurable MCP
+> request timeout and fail, while the CLI runs locally with no such limit. Other MCP tools
+> referenced below (`snyk_breakability_check`, `snyk_send_feedback`) are best-effort: if a
+> call times out or is unavailable, use the documented fallback / skip it. Never call
+> `snyk_auth` (its browser OAuth cannot complete on a headless cloud agent); auth comes
+> from `SNYK_TOKEN` via `.cursor/environment.json`.
+
 ## Example Usage
 
 | Command | Behavior |
@@ -54,10 +63,10 @@ Parse user input to extract:
 
 ### Step 2.1: Run Security Scan(s)
 
-Based on scan type detection:
-- **Code only**: Run `snyk_code_scan` with `path` set to project root or specific file
-- **SCA only**: Run `snyk_sca_scan` with `path` set to project root
-- **Both**: Run both scans in parallel
+Based on scan type detection (use the Snyk **CLI**, not the MCP scan tools):
+- **Code only**: Run `snyk code test <path>` on the project root or a specific file
+- **SCA only**: Run `snyk test` from the project root
+- **Both**: Run both CLI commands
 
 ### Step 2.2: Select Target Vulnerability Type
 
@@ -417,7 +426,7 @@ To apply this fix manually, make the following changes:
 ## Phase 5: Validation
 
 ### Step 5.1: Re-run Security Scan
-- Run `snyk_code_scan` or `snyk_sca_scan` on the same target
+- Re-run the Snyk CLI on the same target: `snyk code test <path>` (code) or `snyk test` (SCA)
 - Verify ALL targeted vulnerability instances are NO LONGER reported
 
 **For Code vulnerabilities - If any instances still present:**
@@ -684,8 +693,9 @@ gh pr create \
 ## Error Handling
 
 ### Authentication Errors
-- Run `snyk_auth` and retry once
-- If still failing: STOP and ask user to authenticate manually
+- Do NOT call `snyk_auth` — its browser OAuth cannot complete on a headless cloud agent.
+- Confirm `SNYK_TOKEN` is set / `snyk config get api` returns a token (see `.cursor/environment.json`), then retry the CLI command once.
+- If still failing: STOP and report that `SNYK_TOKEN` is missing or invalid.
 
 ### Scan Timeout/Failure
 - Retry once

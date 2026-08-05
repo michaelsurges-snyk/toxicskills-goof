@@ -8,7 +8,19 @@ description: Snyk Security At Inception
 
 # Project security best practices
 
-- Always run snyk_code_scan tool for new first party code that is generated in a Snyk-supported language.
-- If any security issues are found based on newly introduced or modified code or dependencies, attempt to fix the issues using the results context from Snyk.
-- Rescan the code after fixing the issues to ensure that the issues were fixed and that there are no newly introduced issues.
+> Cloud-agent note: this repo runs on Cursor Cloud agents. New/modified first-party
+> code is scanned automatically by the Secure at Inception hooks, which run the Snyk
+> **CLI** (`snyk code test` / `snyk test`) in background subprocesses. Prefer the CLI for
+> any manual scan too — on Cloud agents, long MCP tool calls (`snyk_code_scan` /
+> `snyk_sca_scan`) can exceed Cursor's fixed, non-configurable MCP request timeout, so
+> they are unreliable for scans. See `.cursor/environment.json` for how the CLI is
+> installed and authenticated (`SNYK_TOKEN`).
+
+- New or modified first-party code in a Snyk-supported language is scanned automatically
+  by the Secure at Inception hooks — you do **not** need to invoke an MCP scan tool to
+  trigger a scan.
+- If security issues are reported in newly introduced or modified code or dependencies,
+  fix them using the Snyk results context.
+- Re-validate with the Snyk CLI after fixing: `snyk code test <path>` for code and
+  `snyk test` for dependencies (not the MCP scan tools).
 - Repeat this process until no new issues are found.

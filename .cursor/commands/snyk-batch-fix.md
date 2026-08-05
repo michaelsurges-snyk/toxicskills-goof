@@ -12,6 +12,13 @@ Fixes a batch of code vulnerabilities that were pre-scanned by the Secure at Inc
 
 **Invocation**: This command is typically invoked automatically by the Secure at Inception stop hook via `followup_message`, not by the user directly. The stop hook passes a markdown table of pre-scanned vulnerabilities.
 
+> **Cloud-agent note:** For the validation re-scans below, use the Snyk **CLI**
+> (`snyk code test` / `snyk test`) rather than the MCP tools (`snyk_code_scan` /
+> `snyk_sca_scan`). On Cursor Cloud agents a long MCP tool call can exceed Cursor's fixed,
+> non-configurable MCP request timeout and fail; the CLI has no such limit.
+> `snyk_send_feedback` is best-effort — skip it if it stalls — and never call `snyk_auth`
+> (headless OAuth won't complete; auth comes from `SNYK_TOKEN` via `.cursor/environment.json`).
+
 ---
 
 ## Phase 1: Parse Input
@@ -112,7 +119,7 @@ Common fix patterns:
 ## Phase 3: Validation
 
 ### Step 3.1: Re-run Code Scan
-- Run `snyk_code_scan` with `path` set to the project root
+- Run `snyk code test <path>` (CLI) on the project root
 - Check if the originally reported vulnerabilities are resolved
 
 **If vulnerabilities still present:**
@@ -145,7 +152,7 @@ Common fix patterns:
 **Only execute if the input includes a "Manifest Files Changed" section.**
 
 ### Step 4.1: Run SCA Scan
-- Run `snyk_sca_scan` with `path` set to the project root
+- Run `snyk test` (CLI) from the project root
 - Review results for dependency vulnerabilities
 
 ### Step 4.2: Fix Highest Priority Dependency Issue
@@ -156,7 +163,7 @@ If SCA vulnerabilities are found:
 - Regenerate lockfile
 
 ### Step 4.3: Validate SCA Fix
-- Re-run `snyk_sca_scan`
+- Re-run `snyk test` (CLI)
 - Verify the target vulnerability is resolved
 - Check for regression (new vulns introduced by upgrade)
 

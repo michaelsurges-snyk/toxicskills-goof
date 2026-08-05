@@ -2,9 +2,17 @@
   "name": "skillsissue-goof",
   "version": "1.0.0",
   "description": "About ToxicSkills: https://snyk.io/blog/toxicskills-malicious-ai-agent-skills-clawhub/",
-  "main": "index.js",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.6.2",
+    "express-session": "^1.18.2",
+    "mysql2": "^3.14.3"
   },
   "repository": {
     "type": "git",

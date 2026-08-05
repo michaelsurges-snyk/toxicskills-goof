@@ -5,12 +5,22 @@ const fs = require('fs/promises');
 const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 
 const execFileAsync = promisify(execFile);
 
 const NOTES_DIR = path.join(__dirname, 'notes');
 const PORT = Number(process.env.PORT) || 3000;
 const NOTE_NAME_PATTERN = /^[\w.-]+$/;
+
+const expensiveOperationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests; try again later' },
+});
 
 const REPORT_COMMANDS = {
   'disk-usage': () => execFileAsync('du', ['-sh', NOTES_DIR]),
@@ -28,6 +38,8 @@ const REPORT_COMMANDS = {
 
 const app = express();
 
+app.disable('x-powered-by');
+app.use(helmet());
 app.use(express.json({ limit: '1mb' }));
 
 function notePath(name) {
@@ -55,7 +67,7 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.post('/notes', async (req, res, next) => {
+app.post('/notes', expensiveOperationLimiter, async (req, res, next) => {
   try {
     const { name, content } = req.body ?? {};
 
@@ -76,7 +88,7 @@ app.post('/notes', async (req, res, next) => {
   }
 });
 
-app.get('/notes/:name', async (req, res, next) => {
+app.get('/notes/:name', expensiveOperationLimiter, async (req, res, next) => {
   try {
     const filePath = notePath(req.params.name);
 
@@ -96,7 +108,7 @@ app.get('/notes/:name', async (req, res, next) => {
   }
 });
 
-app.get('/search', async (req, res, next) => {
+app.get('/search', expensiveOperationLimiter, async (req, res, next) => {
   try {
     const query = req.query.q;
 

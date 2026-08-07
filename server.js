@@ -3,13 +3,21 @@
 const express = require('express');
 const fs = require('fs/promises');
 const path = require('path');
-const axios = require('axios');
+const rateLimit = require('express-rate-limit');
+const { fetchAvatarImage } = require('./lib/fetchAvatarImage');
 
 const app = express();
 const AVATARS_DIR = path.join(__dirname, 'avatars');
 const PORT = Number(process.env.PORT) || 3000;
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const FILENAME_PATTERN = /^[\w.-]+$/;
+
+const avatarOperationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests; try again later' },
+});
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '16kb' }));
@@ -35,7 +43,7 @@ async function ensureAvatarsDir() {
   await fs.mkdir(AVATARS_DIR, { recursive: true });
 }
 
-app.post('/fetch-avatar', async (req, res) => {
+app.post('/fetch-avatar', avatarOperationLimiter, async (req, res) => {
   const { url, filename } = req.body;
 
   if (!url || !filename) {
@@ -49,28 +57,10 @@ app.post('/fetch-avatar', async (req, res) => {
     return res.status(err.status || 400).json({ error: err.message });
   }
 
-  let parsedUrl;
   try {
-    parsedUrl = new URL(url);
-  } catch {
-    return res.status(400).json({ error: 'Invalid url' });
-  }
-
-  if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-    return res.status(400).json({ error: 'url must use http or https' });
-  }
-
-  try {
-    const response = await axios.get(url, {
-      responseType: 'arraybuffer',
-      timeout: 30_000,
-      maxContentLength: MAX_AVATAR_BYTES,
-      maxBodyLength: MAX_AVATAR_BYTES,
-      validateStatus: (status) => status >= 200 && status < 300,
-    });
-
+    const imageData = await fetchAvatarImage(url);
     await ensureAvatarsDir();
-    await fs.writeFile(filePath, response.data);
+    await fs.writeFile(filePath, imageData);
 
     return res.status(201).json({
       message: 'Avatar saved',
@@ -78,12 +68,16 @@ app.post('/fetch-avatar', async (req, res) => {
       path: `/avatars/${filename}`,
     });
   } catch (err) {
+    if (err.status === 400) {
+      return res.status(400).json({ error: err.message });
+    }
+
     console.error('fetch-avatar error:', err.message);
     return res.status(502).json({ error: 'Failed to download image' });
   }
 });
 
-app.get('/avatars/:name', async (req, res) => {
+app.get('/avatars/:name', avatarOperationLimiter, async (req, res) => {
   let filePath;
   try {
     filePath = resolveAvatarPath(req.params.name);

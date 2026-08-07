@@ -21,6 +21,8 @@
   "homepage": "https://github.com/snyk-labs/toxicskills-goof#readme",
   "dependencies": {
     "axios": "^1.19.0",
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.6.2",
+    "ssrf-req-filter": "^1.1.1"
   }
 }
